@@ -55,10 +55,10 @@ views:
 
               ### {{ device_attr(e, 'name_by_user') or device_attr(e, 'name') }}
               {% if zaznamy %}
-              | Čas | Alarm | Kód |
-              |:--|:--|:--|
+              | Čas | Alarm | Teplota (°C) | Kód |
+              |:--|:--|--:|:--|
               {%- for z in zaznamy[:30] %}
-              | {{ strptime(z.time, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %Y %H:%M') }} | {{ ikony[z.category] }} {{ z.name }} | {{ z.code }} |
+              | {{ strptime(z.time, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %Y %H:%M') }} | {{ ikony[z.category] }} {{ z.name }} | {{ z.temperature if z.get('temperature') is not none else '' }} | {{ z.code }} |
               {%- endfor %}
               {% else %}
               Žádná porucha.
@@ -79,10 +79,10 @@ views:
 
               ### {{ device_attr(e, 'name_by_user') or device_attr(e, 'name') }}
               {% if zaznamy %}
-              | Čas | Konec | Alarm | Režim |
-              |:--|:--|:--|:--|
+              | Čas | Konec | Alarm | Teplota (°C) | Režim |
+              |:--|:--|:--|--:|:--|
               {%- for z in zaznamy[:50] %}
-              | {{ strptime(z.time, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %Y %H:%M') }} | {{ strptime(z.end, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %H:%M') if z.end else '' }} | {{ ikony.get(z.category, '') }} {{ z.name }} | {{ z.mode }} |
+              | {{ strptime(z.time, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %Y %H:%M') }} | {{ strptime(z.end, '%Y-%m-%d %H:%M:%S').strftime('%-d. %-m. %H:%M') if z.end else '' }} | {{ ikony.get(z.category, '') }} {{ z.name }} | {{ z.temperature if z.get('temperature') is not none else '' }} | {{ z.mode }} |
               {%- endfor %}
               {% else %}
               Žádný alarm v paměti.

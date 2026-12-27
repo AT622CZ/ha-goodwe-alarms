@@ -98,6 +98,7 @@ class Historie(AlarmEntita, SensorEntity):
                     "category": z["category"],
                     "mode": z["mode"],
                     "code": z["code"],
+                    "temperature": z.get("temperature"),
                 }
                 for z in h.zaznamy[:HISTORY_ATTR]
             ],

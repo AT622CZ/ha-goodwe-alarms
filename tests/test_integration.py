@@ -77,7 +77,7 @@ def dashboard(hass):
 async def test_all(hass):
     await hass.config.async_set_time_zone('Europe/Prague')
     now=int(time.time()); hass.config.language='cs'
-    er=[etu(i,now-86400*40+i*3000,1<<9 if i%3 else 1<<25) for i in range(429)]
+    er=[etu(i,now-86400*40+i*3000,1<<9 if i%3 else 1<<25,temp=0 if i==426 else 30) for i in range(429)]
     er+= [etu(429,now-60,0x20020000),etu(430,now-50,1<<12,3)]
     r15=recs15(); cas15=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(int.from_bytes(r15[-1][:4],'big')))
     a,ea,ta=await setup(hass,'etu',er,'GoodWe','SN10'); b,eb,tb=await setup(hass,'g3',r15,'GoodWe 15K','SN15')
@@ -92,12 +92,16 @@ async def test_all(hass):
         h15=hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu'); assert h15.state=='158'
         assert h15.attributes['records'][0]['time']==cas15
         h10=hass.states.get('sensor.goodwe_alarmy_historie_alarmu'); assert h10.state=='431',h10.state
+        assert h10.attributes['records'][0]['temperature']==30 and h15.attributes['records'][0]['temperature'] is None
         assert hass.states.get('event.goodwe_15k_alarmy_novy_alarm').state=='unknown'
         prehled,poruchy,vse=dashboard(hass); print(prehled,poruchy[:900],vse[:900],sep='\n=====\n')
         for t in (prehled,poruchy,vse): assert t.count('### ')==2 and '### GoodWe 15K alarmy' in t
         assert prehled.count('**Za 24 h:**')==2 and 'selhalo' not in prehled
         assert '⚡' not in poruchy and '🔴' in poruchy and '🔋' in poruchy
         radky=[x for x in vse.splitlines() if x.startswith('| ') and 'Čas' not in x]; assert len(radky)==100
+        for t,s in ((poruchy,2),(vse,3)):   # sloupec teploty: 30, platná 0 a prázdno u řady bez teploty
+            g15,g10=[[x.split('|')[1:-1][s].strip() for x in c.splitlines() if x.startswith('| ') and 'Čas' not in x] for c in t.split('### ')[1:]]
+            assert set(g15)=={''} and set(g10)=={'30','0'} and g10.count('0')==1
         wb=len(b.writes); print('writes',len(a.writes),wb)
         # nový alarm + změna error_codes -> rychlé čtení
         b.recs+=[g3(159,now,32000,0),g3(160,now,32013,1),g3(161,now,32004,5)]

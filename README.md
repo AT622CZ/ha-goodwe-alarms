@@ -25,7 +25,7 @@ There is nothing to configure. After adding another inverter, reload this integr
 
 | Entity | Meaning |
 |---|---|
-| `sensor` Last alarm | name; attributes `time`, `end`, `cause`, `code`, `category`, `last_non_grid` |
+| `sensor` Last alarm | name; attributes `time`, `end`, `cause`, `code`, `category`, `temperature` (°C, 5–10 kW only), `last_non_grid` |
 | `sensor` Alarms in 24 h | count; attributes `fault`, `battery`, `grid`, `info` |
 | `sensor` Alarm history | number of alarms in memory; attribute `records` holds the newest 200 |
 | `event` New alarm | type `fault` / `battery` / `grid` / `info`; attributes `text`, `count`, `inverter`, `records` |
@@ -77,7 +77,7 @@ Nic se nenastavuje. Po přidání dalšího měniče stačí integraci znovu na�
 
 | Entita | Význam |
 |---|---|
-| `sensor` Poslední alarm | název; atributy `time`, `end`, `cause`, `code`, `category`, `last_non_grid` (poslední, který nebyl od sítě) |
+| `sensor` Poslední alarm | název; atributy `time`, `end`, `cause`, `code`, `category`, `temperature` (°C v době alarmu, jen 5–10 kW), `last_non_grid` (poslední, který nebyl od sítě) |
 | `sensor` Alarmy za 24 h | počet; atributy `fault` (poruchy), `battery`, `grid` (síť), `info` |
 | `sensor` Historie alarmů | počet alarmů v paměti; atribut `records` má posledních 200 |
 | `event` Nový alarm | typ `fault` / `battery` / `grid` / `info`; atributy `text`, `count`, `inverter`, `records` |

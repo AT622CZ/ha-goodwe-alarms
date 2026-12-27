@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "GoodWe alarms",
+        "description": "Adds the alarm history of every inverter from the GoodWe integration. There is nothing to configure."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_alarm": {
+        "name": "Last alarm"
+      },
+      "alarms_24h": {
+        "name": "Alarms in 24 h"
+      },
+      "history": {
+        "name": "Alarm history"
+      }
+    },
+    "button": {
+      "read_history": {
+        "name": "Read history"
+      }
+    },
+    "event": {
+      "new_alarm": {
+        "name": "New alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "fault": "Fault",
+              "battery": "Battery",
+              "grid": "Grid",
+              "info": "Info"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "GoodWe alarmy",
+        "description": "Přidá historii alarmů ke všem měničům z integrace GoodWe. Nic se nenastavuje."
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "last_alarm": {
+        "name": "Poslední alarm"
+      },
+      "alarms_24h": {
+        "name": "Alarmy za 24 h"
+      },
+      "history": {
+        "name": "Historie alarmů"
+      }
+    },
+    "button": {
+      "read_history": {
+        "name": "Načíst historii"
+      }
+    },
+    "event": {
+      "new_alarm": {
+        "name": "Nový alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "fault": "Porucha",
+              "battery": "Baterie",
+              "grid": "Síť",
+              "info": "Info"
+            }
+          }
+        }
+      }
+    }
+  }
+}

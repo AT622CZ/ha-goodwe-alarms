@@ -14,6 +14,7 @@ REG_PAGE = 47016                    # Error Log Read Page (jediný registr, do k
 PAGES = 64                          # kruhová paměť 64 stránek po 8 záznamech
 MAX_RECORDS = PAGES * 8
 HISTORY_ATTR = 200                  # kolik záznamů dát do atributu pro tabulku
+POSLEDNICH = 5                      # kolik posledních alarmů má vlastní senzor
 
 KAT_PORUCHA = "fault"
 KAT_BATERIE = "battery"

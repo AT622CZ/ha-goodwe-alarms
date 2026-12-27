@@ -1,6 +1,7 @@
 """Společný základ entit."""
 
 from homeassistant.helpers.entity import Entity
+from homeassistant.util import dt as dt_util
 
 from .hlidac import Hlidac
 
@@ -16,6 +17,19 @@ class AlarmEntita(Entity):
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(self.hlidac.pridej_posluchace(self.async_write_ha_state))
+
+
+def radek(z: dict | None, cesky: bool) -> str:
+    """Čas a název alarmu jako stav senzoru."""
+    if z is None:
+        return "Žádný" if cesky else "None"
+    cas = z["time"]
+    if not cesky:
+        text = cas.strftime("%Y-%m-%d %H:%M")
+    else:
+        rok = "" if cas.year == dt_util.now().year else f" {cas.year}"
+        text = f"{cas.day}. {cas.month}.{rok} {cas:%H:%M}"
+    return f"{text} {z['name']}"[:255]
 
 
 def popis(z: dict) -> dict:

@@ -10,23 +10,32 @@
   "entity": {
     "sensor": {
       "last_alarm": {
-        "name": "Last alarm"
+        "name": "Alarm 1"
       },
       "alarms_24h": {
         "name": "Alarms in 24 h"
       },
       "history": {
         "name": "Alarm history"
+      },
+      "alarm_n": {
+        "name": "Alarm {number}"
+      },
+      "last_fault": {
+        "name": "Last fault"
+      },
+      "last_read": {
+        "name": "Last read"
       }
     },
     "button": {
       "read_history": {
-        "name": "Read history"
+        "name": "Reload history"
       }
     },
     "event": {
       "new_alarm": {
-        "name": "New alarm",
+        "name": "Last reported alarm",
         "state_attributes": {
           "event_type": {
             "state": {

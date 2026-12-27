@@ -10,23 +10,32 @@
   "entity": {
     "sensor": {
       "last_alarm": {
-        "name": "Poslední alarm"
+        "name": "Alarm 1"
       },
       "alarms_24h": {
         "name": "Alarmy za 24 h"
       },
       "history": {
         "name": "Historie alarmů"
+      },
+      "alarm_n": {
+        "name": "Alarm {number}"
+      },
+      "last_fault": {
+        "name": "Poslední porucha"
+      },
+      "last_read": {
+        "name": "Načteno"
       }
     },
     "button": {
       "read_history": {
-        "name": "Načíst historii"
+        "name": "Načíst vše znovu"
       }
     },
     "event": {
       "new_alarm": {
-        "name": "Nový alarm",
+        "name": "Naposledy ohlášený alarm",
         "state_attributes": {
           "event_type": {
             "state": {

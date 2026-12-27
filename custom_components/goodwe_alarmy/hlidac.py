@@ -18,7 +18,8 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    DOMAIN, MAX_RECORDS, PAGES, REFRESH, REG_PAGE, RETRY, TICK, UNSUPPORTED_RETRY,
+    DOMAIN, KAT_INFO, KAT_SIT, MAX_RECORDS, PAGES, REFRESH, REG_PAGE, RETRY, TICK,
+    UNSUPPORTED_RETRY,
 )
 from .dekoder import ETU, FORMATY, G3, Format, dekoduj, rozdel_kruh, stranka
 
@@ -38,7 +39,7 @@ class Hlidac:
         self.seriove = seriove
         self.nazev = nazev
         self._kody = kody
-        self._cesky = cesky
+        self.cesky = cesky
         self._store: Store = Store(hass, 1, f"{DOMAIN}.{seriove}")
         self._zamek = asyncio.Lock()
         self._posluchaci: list[Callable[[], None]] = []
@@ -92,7 +93,7 @@ class Hlidac:
         return vysledek
 
     def _dekoduj(self, z: bytes) -> dict:
-        d = dekoduj(self.format, z, self._kody, self._cesky)
+        d = dekoduj(self.format, z, self._kody, self.cesky)
         # měnič ukládá místní čas, jako by to bylo UTC
         d["time"] = datetime.fromtimestamp(d["time"], UTC).replace(
             tzinfo=dt_util.get_default_time_zone()
@@ -247,6 +248,10 @@ class Hlidac:
         return nove + [z for z in stare if z not in zname]
 
     # --- souhrny pro entity -------------------------------------------------
+
+    def posledni_porucha(self) -> dict | None:
+        """Nejnovější alarm, který nebyl od sítě ani informační."""
+        return next((z for z in self.zaznamy if z["category"] not in (KAT_SIT, KAT_INFO)), None)
 
     def za_24h(self) -> list[dict]:
         od = dt_util.now() - timedelta(hours=24)

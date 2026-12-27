@@ -25,14 +25,24 @@ There is nothing to configure. After adding another inverter, reload this integr
 
 | Entity | Meaning |
 |---|---|
-| `sensor` Last alarm | name; attributes `time`, `end`, `cause`, `code`, `category`, `temperature` (°C, 5–10 kW only), `last_non_grid` |
+| `sensor` Alarm 1 | the last alarm, time and name; attributes `time`, `end`, `cause`, `code`, `category`, `temperature` (°C, 5–10 kW only), `last_non_grid` |
+| `sensor` Alarm 2 … Alarm 5 | the four alarms before it; same attributes except `last_non_grid` |
+| `sensor` Last fault | the last alarm that did not come from the grid (inverter or battery), time and name |
 | `sensor` Alarms in 24 h | count; attributes `fault`, `battery`, `grid`, `info` |
 | `sensor` Alarm history | number of alarms in memory; attribute `records` holds the newest 200 |
-| `event` New alarm | type `fault` / `battery` / `grid` / `info`; attributes `text`, `count`, `inverter`, `records` |
-| `button` Read history | reads the whole memory again |
+| `sensor` Last read | when the history was last read successfully |
+| `event` Last reported alarm | when a new alarm last arrived; type `fault` / `battery` / `grid` / `info`; attributes `text`, `count`, `inverter`, `records` |
+| `button` Reload history | reads the whole memory again |
 
 A new alarm is picked up within about a minute when the current error code changes,
 otherwise within an hour.
+
+**Last reported alarm is *Unknown* after installation.** That is correct: it only shows alarms that arrive later, so old
+alarms already in the inverter do not trigger your automations.
+
+**What the button does:** it reads all pages from the inverter again (up to 512 records) and replaces the copy stored in
+Home Assistant (`.storage/goodwe_alarmy.<serial>`). Nothing is deleted in the inverter. *Last read* then shows the new
+time. You normally do not need it, the history is read automatically.
 
 **What it writes:** only the history page number, holding register 47016, the same way SolarGo does.
 Opening the alarm list in SolarGo at the same moment may switch the page under each other.
@@ -84,11 +94,21 @@ Nic se nenastavuje. Po přidání dalšího měniče stačí integraci znovu na�
 
 | Entita | Význam |
 |---|---|
-| `sensor` Poslední alarm | název; atributy `time`, `end`, `cause`, `code`, `category`, `temperature` (°C v době alarmu, jen 5–10 kW), `last_non_grid` (poslední, který nebyl od sítě) |
+| `sensor` Alarm 1 | poslední alarm, čas a název; atributy `time`, `end`, `cause`, `code`, `category`, `temperature` (°C v době alarmu, jen 5–10 kW), `last_non_grid` (poslední, který nebyl od sítě) |
+| `sensor` Alarm 2 až Alarm 5 | čtyři alarmy před ním; stejné atributy kromě `last_non_grid` |
+| `sensor` Poslední porucha | poslední alarm, který nebyl od sítě (měnič nebo baterie), čas a název |
 | `sensor` Alarmy za 24 h | počet; atributy `fault` (poruchy), `battery`, `grid` (síť), `info` |
 | `sensor` Historie alarmů | počet alarmů v paměti; atribut `records` má posledních 200 |
-| `event` Nový alarm | typ `fault` / `battery` / `grid` / `info`; atributy `text`, `count`, `inverter`, `records` |
-| `button` Načíst historii | přečte celou paměť znovu |
+| `sensor` Načteno | čas posledního úspěšného čtení historie |
+| `event` Naposledy ohlášený alarm | kdy naposledy přišel nový alarm; typ `fault` / `battery` / `grid` / `info`; atributy `text`, `count`, `inverter`, `records` |
+| `button` Načíst vše znovu | přečte celou paměť znovu |
+
+**Naposledy ohlášený alarm je po instalaci *Neznámý*.** To je správně: ukazuje jen alarmy, které přijdou až potom, aby
+staré alarmy z paměti měniče nespustily automatizace.
+
+**Co dělá tlačítko:** přečte z měniče znovu všechny stránky (nejvýš 512 záznamů) a nahradí jimi kopii uloženou v Home
+Assistantu (`.storage/goodwe_alarmy.<sériové číslo>`). V měniči se nic nemaže. *Načteno* pak ukáže nový čas.
+Běžně ho není potřeba mačkat, historie se čte sama.
 
 Do měniče zapisuje jen číslo stránky historie (registr 47016), stejně jako SolarGo.
 
@@ -109,7 +129,7 @@ Příklad automatizace / example automation:
 alias: GoodWe – hlášení poruchy
 triggers:
   - trigger: state
-    entity_id: event.goodwe_alarmy_novy_alarm   # upravte / adjust
+    entity_id: event.goodwe_alarmy_naposledy_ohlaseny_alarm   # upravte / adjust
     not_from: unavailable
     not_to: [unavailable, unknown]
 conditions:

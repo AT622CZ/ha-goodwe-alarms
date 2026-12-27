@@ -1,49 +1,97 @@
-"""Senzory: poslední alarm, počet za 24 h, celá historie."""
+"""Senzory: poslední alarmy a porucha, počet za 24 h, celá historie, čas čtení."""
 
 from __future__ import annotations
 
 from collections import Counter
 
-from homeassistant.components.sensor import SensorEntity, SensorStateClass
+from homeassistant.components.sensor import (
+    SensorDeviceClass, SensorEntity, SensorStateClass,
+)
 from homeassistant.const import EntityCategory
 
-from .const import HISTORY_ATTR, KAT_INFO, KAT_SIT, KATEGORIE
-from .entita import AlarmEntita, popis
+from .const import HISTORY_ATTR, KATEGORIE, POSLEDNICH
+from .entita import AlarmEntita, popis, radek
 
 
 async def async_setup_entry(hass, entry, async_add_entities) -> None:
-    async_add_entities(
-        trida(h) for h in entry.runtime_data for trida in (PosledniAlarm, Alarmy24h, Historie)
-    )
+    for h in entry.runtime_data:
+        async_add_entities([
+            PosledniAlarm(h),
+            *(StarsiAlarm(h, n) for n in range(2, POSLEDNICH + 1)),
+            PosledniPorucha(h),
+            Alarmy24h(h),
+            Historie(h),
+            NaposledyNacteno(h),
+        ])
 
 
-class PosledniAlarm(AlarmEntita, SensorEntity):
-    _attr_translation_key = "last_alarm"
-    _attr_icon = "mdi:alert-circle-outline"
+class _AlarmSCasem(AlarmEntita, SensorEntity):
+    """Stav = čas a název jednoho alarmu, podrobnosti v atributech."""
 
-    def __init__(self, hlidac) -> None:
-        super().__init__(hlidac, "posledni_alarm")
+    def _zaznam(self) -> dict | None:
+        raise NotImplementedError
 
     @property
     def available(self) -> bool:
         return self.hlidac.nacteno is not None
 
     @property
-    def native_value(self):
-        if not self.hlidac.zaznamy:
-            return None
-        return self.hlidac.zaznamy[0]["name"][:255]
+    def native_value(self) -> str:
+        return radek(self._zaznam(), self.hlidac.cesky)
 
     @property
     def extra_state_attributes(self):
-        z = self.hlidac.zaznamy
-        if not z:
+        z = self._zaznam()
+        return popis(z) if z else None
+
+
+class PosledniAlarm(_AlarmSCasem):
+    """Nejnovější alarm (Alarm 1)."""
+
+    _attr_translation_key = "last_alarm"
+    _attr_icon = "mdi:alert-circle-outline"
+
+    def __init__(self, hlidac) -> None:
+        super().__init__(hlidac, "posledni_alarm")
+
+    def _zaznam(self) -> dict | None:
+        return self.hlidac.zaznamy[0] if self.hlidac.zaznamy else None
+
+    @property
+    def extra_state_attributes(self):
+        if not (atributy := super().extra_state_attributes):
             return None
-        porucha = next((x for x in z if x["category"] not in (KAT_SIT, KAT_INFO)), None)
-        return {
-            **popis(z[0]),
-            "last_non_grid": popis(porucha) if porucha else None,
-        }
+        porucha = self.hlidac.posledni_porucha()
+        return {**atributy, "last_non_grid": popis(porucha) if porucha else None}
+
+
+class StarsiAlarm(_AlarmSCasem):
+    """Druhý, třetí… nejnovější alarm."""
+
+    _attr_translation_key = "alarm_n"
+    _attr_icon = "mdi:alert-circle-outline"
+
+    def __init__(self, hlidac, poradi: int) -> None:
+        super().__init__(hlidac, f"alarm_{poradi}")
+        self._poradi = poradi
+        self._attr_translation_placeholders = {"number": str(poradi)}
+
+    def _zaznam(self) -> dict | None:
+        z = self.hlidac.zaznamy
+        return z[self._poradi - 1] if len(z) >= self._poradi else None
+
+
+class PosledniPorucha(_AlarmSCasem):
+    """Poslední alarm měniče nebo baterie, tedy ne od sítě."""
+
+    _attr_translation_key = "last_fault"
+    _attr_icon = "mdi:alert-octagon-outline"
+
+    def __init__(self, hlidac) -> None:
+        super().__init__(hlidac, "posledni_porucha")
+
+    def _zaznam(self) -> dict | None:
+        return self.hlidac.posledni_porucha()
 
 
 class Alarmy24h(AlarmEntita, SensorEntity):
@@ -103,3 +151,18 @@ class Historie(AlarmEntita, SensorEntity):
                 for z in h.zaznamy[:HISTORY_ATTR]
             ],
         }
+
+
+class NaposledyNacteno(AlarmEntita, SensorEntity):
+    """Čas posledního úspěšného čtení z měniče."""
+
+    _attr_translation_key = "last_read"
+    _attr_device_class = SensorDeviceClass.TIMESTAMP
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, hlidac) -> None:
+        super().__init__(hlidac, "naposledy_nacteno")
+
+    @property
+    def native_value(self):
+        return self.hlidac.nacteno

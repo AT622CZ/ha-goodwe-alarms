@@ -93,7 +93,16 @@ async def test_all(hass):
         assert h15.attributes['records'][0]['time']==cas15
         h10=hass.states.get('sensor.goodwe_alarmy_historie_alarmu'); assert h10.state=='431',h10.state
         assert h10.attributes['records'][0]['temperature']==30 and h15.attributes['records'][0]['temperature'] is None
-        assert hass.states.get('event.goodwe_15k_alarmy_novy_alarm').state=='unknown'
+        assert hass.states.get('event.goodwe_15k_alarmy_naposledy_ohlaseny_alarm').state=='unknown'
+        st=lambda x: hass.states.get('sensor.'+x)
+        from custom_components.goodwe_alarmy.entita import radek
+        z10=ent.runtime_data[0].zaznamy
+        for n in range(1,6):
+            assert st(f'goodwe_alarmy_alarm_{n}').state==radek(z10[n-1],True) and st(f'goodwe_alarmy_alarm_{n}').attributes['code']==z10[n-1]['code']
+        assert st('goodwe_alarmy_alarm_6') is None and st('goodwe_alarmy_alarm_2').name=='GoodWe alarmy Alarm 2'
+        assert st('goodwe_alarmy_posledni_porucha').state.endswith('Porucha komunikace s baterií')
+        assert st('goodwe_15k_alarmy_posledni_porucha').attributes['category']=='fault' and st('goodwe_15k_alarmy_alarm_1').attributes['category']=='grid'
+        assert int(dt_util.parse_datetime(st('goodwe_alarmy_nacteno').state).timestamp())==int(ent.runtime_data[0].nacteno.timestamp())
         prehled,poruchy,vse=dashboard(hass); print(prehled,poruchy[:900],vse[:900],sep='\n=====\n')
         for t in (prehled,poruchy,vse): assert t.count('### ')==2 and '### GoodWe 15K alarmy' in t
         assert prehled.count('**Za 24 h:**')==2 and 'selhalo' not in prehled
@@ -107,7 +116,7 @@ async def test_all(hass):
         b.recs+=[g3(159,now,32000,0),g3(160,now,32013,1),g3(161,now,32004,5)]
         eb.runtime_data.coordinator.data={'error_codes':5}
         async_fire_time_changed(hass,dt_util.utcnow()+timedelta(seconds=61)); await until(hass,lambda:hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu').state=='161')
-        ev=hass.states.get('event.goodwe_15k_alarmy_novy_alarm'); print(ev.attributes)
+        ev=hass.states.get('event.goodwe_15k_alarmy_naposledy_ohlaseny_alarm'); print(ev.attributes)
         assert ev.attributes['event_type']=='fault' and ev.attributes['count']==3
         assert hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu').state=='161'
         print('dalsich zapisu',b.writes[wb:]); assert len(b.writes)-wb<=2
@@ -115,13 +124,15 @@ async def test_all(hass):
         ua=len(a.recs); a.recs+=[etu(431+i,now+i,1<<9) for i in range(102)]
         n=len(a.writes); ent.runtime_data[0]._dalsi=dt_util.utcnow(); async_fire_time_changed(hass,dt_util.utcnow()+timedelta(seconds=130)); await until(hass,lambda:hass.states.get('sensor.goodwe_alarmy_historie_alarmu').state=='512')
         assert hass.states.get('sensor.goodwe_alarmy_historie_alarmu').state=='512'
-        assert hass.states.get('event.goodwe_alarmy_novy_alarm').attributes['count']==102
+        assert hass.states.get('event.goodwe_alarmy_naposledy_ohlaseny_alarm').attributes['count']==102
         assert len(ent.runtime_data[0]._surove)==512; print('pretoceni',a.writes[n:])
         o=ent.runtime_data[0]._surove; assert [int.from_bytes(z[12:14],'big') for z in o]==list(range(532,20,-1))
         # beze změny: žádná událost
-        t0=hass.states.get('event.goodwe_alarmy_novy_alarm').state
-        await hass.services.async_call('button','press',{'entity_id':'button.goodwe_alarmy_nacist_historii'},blocking=True)
-        assert hass.states.get('event.goodwe_alarmy_novy_alarm').state==t0
+        t0=hass.states.get('event.goodwe_alarmy_naposledy_ohlaseny_alarm').state
+        ent.runtime_data[0].nacteno-=timedelta(hours=2); pred=ent.runtime_data[0].nacteno
+        await hass.services.async_call('button','press',{'entity_id':'button.goodwe_alarmy_nacist_vse_znovu'},blocking=True)
+        assert dt_util.parse_datetime(st('goodwe_alarmy_nacteno').state)>pred+timedelta(hours=1)
+        assert hass.states.get('event.goodwe_alarmy_naposledy_ohlaseny_alarm').state==t0
         assert hass.states.get('sensor.goodwe_alarmy_historie_alarmu').state=='512'
         o=ent.runtime_data[0]._surove; assert [int.from_bytes(z[12:14],'big') for z in o]==list(range(532,20,-1))
         # reload: z uložených dat, bez nových událostí
@@ -130,12 +141,12 @@ async def test_all(hass):
         assert hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu').state=='161'
         # goodwe odpojené
         ea.mock_state(hass,ConfigEntryState.SETUP_RETRY); 
-        with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_alarmy_nacist_historii'},blocking=True)
+        with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_alarmy_nacist_vse_znovu'},blocking=True)
         print('chyba:',x.value); assert hass.states.get('sensor.goodwe_alarmy_historie_alarmu').state=='512'
         assert 'Čtení selhalo' in dashboard(hass)[0]
         # měnič neodpovídá -> data zůstanou
         b.dead=True
-        with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_15k_alarmy_nacist_historii'},blocking=True)
+        with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_15k_alarmy_nacist_vse_znovu'},blocking=True)
         print('chyba:',x.value); assert hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu').state=='161'
         assert await hass.config_entries.async_unload(ent.entry_id)
     for i in(ea,eb): i.runtime_data.inverter._protocol._close_transport()

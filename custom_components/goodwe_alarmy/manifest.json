@@ -1,0 +1,17 @@
+{
+  "domain": "goodwe_alarmy",
+  "name": "GoodWe alarms",
+  "after_dependencies": [
+    "goodwe"
+  ],
+  "codeowners": [
+    "@AT622CZ"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/AT622CZ/ha-goodwe-alarms",
+  "integration_type": "hub",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/AT622CZ/ha-goodwe-alarms/issues",
+  "single_config_entry": true,
+  "version": "1.1.0"
+}

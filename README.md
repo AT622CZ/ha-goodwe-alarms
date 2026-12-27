@@ -43,6 +43,13 @@ Opening the alarm list in SolarGo at the same moment may switch the page under e
 (labels in Czech). Settings → Dashboards → Add dashboard → New dashboard from scratch, open it → ✏️ → ⋮ → Raw configuration editor,
 replace the content with the file. Nothing to adjust.
 
+Real alarms of a second-hand GW15K-ET, shown in a test Home Assistant: relay failures, CPLD protection and
+hardware overcurrent on phase L1. The temperature is empty because the 15–30 kW platform does not store it.
+
+![Dashboard](docs/screenshot-dashboard.png)
+
+<img src="docs/screenshot-mobile.png" height="480" alt="Dashboard on a phone"> <img src="docs/screenshot-entities.png" height="480" alt="Entities of one inverter">
+
 ### Protocol notes
 
 | | ET 15–30 kW platform | ET 5–10 kW platform |
@@ -88,6 +95,13 @@ Do měniče zapisuje jen číslo stránky historie (registr 47016), stejně jako
 **Dashboard:** [docs/dashboard.yaml](docs/dashboard.yaml) ukazuje přehled, poruchy a celou historii všech měničů.
 Nastavení → Ovládací panely → Přidat ovládací panel → Nový panel od začátku, otevřít → ✏️ → ⋮ → Editor zdrojového kódu
 a obsah nahradit tímto souborem. Nic se v něm neupravuje.
+
+Skutečné alarmy ojetého GW15K-ET, zobrazené ve zkušebním Home Assistantu: poruchy relé, ochrana CPLD a hardwarový
+nadproud fáze L1. Teplota je prázdná, protože ji řada 15–30 kW neukládá.
+
+![Dashboard](docs/screenshot-dashboard.png)
+
+<img src="docs/screenshot-mobile.png" height="480" alt="Dashboard na telefonu"> <img src="docs/screenshot-entities.png" height="480" alt="Entity jednoho měniče">
 
 Příklad automatizace / example automation:
 

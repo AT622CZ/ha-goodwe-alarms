@@ -37,6 +37,12 @@ otherwise within an hour.
 **What it writes:** only the history page number, holding register 47016, the same way SolarGo does.
 Opening the alarm list in SolarGo at the same moment may switch the page under each other.
 
+### Dashboard
+
+[docs/dashboard.yaml](docs/dashboard.yaml) shows the overview, faults and the whole history of all inverters
+(labels in Czech). Settings → Dashboards → Add dashboard → New dashboard from scratch, open it → ✏️ → ⋮ → Raw configuration editor,
+replace the content with the file. Nothing to adjust.
+
 ### Protocol notes
 
 | | ET 15–30 kW platform | ET 5–10 kW platform |
@@ -78,6 +84,10 @@ Nic se nenastavuje. Po přidání dalšího měniče stačí integraci znovu na�
 | `button` Načíst historii | přečte celou paměť znovu |
 
 Do měniče zapisuje jen číslo stránky historie (registr 47016), stejně jako SolarGo.
+
+**Dashboard:** [docs/dashboard.yaml](docs/dashboard.yaml) ukazuje přehled, poruchy a celou historii všech měničů.
+Nastavení → Ovládací panely → Přidat ovládací panel → Nový panel od začátku, otevřít → ✏️ → ⋮ → Editor zdrojového kódu
+a obsah nahradit tímto souborem. Nic se v něm neupravuje.
 
 Příklad automatizace / example automation:
 

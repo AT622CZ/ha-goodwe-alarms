@@ -1,4 +1,5 @@
 import asyncio,struct,time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 import pytest
@@ -6,7 +7,9 @@ import custom_components.goodwe_alarmy.hlidac
 from goodwe.et import ET
 from goodwe.modbus import _modbus_checksum as crc
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers.template import Template
 from homeassistant.util import dt as dt_util
+from homeassistant.util.yaml import load_yaml
 from datetime import timedelta
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
 
@@ -17,8 +20,8 @@ def g3(seq,t,reg,bit,sub=0,mode=3):
     z=struct.pack('>IHHHHH',t,1<<bit,sub,mode,reg,seq); return z+struct.pack('>H',sum(z))
 def recs15():
     """158 smyšlených záznamů / synthetic records."""
-    t0=int(time.time())-90*86400
-    return [g3(i,t0+i*600,*[(32000,0),(32000,2,0x202),(32004,5),(32013,1)][i%4]) for i in range(1,158)]+[g3(158,1798393725,32000,2,0x202,0)]
+    now=int(time.time()); t0=now-90*86400
+    return [g3(i,t0+i*600,*[(32000,0),(32000,2,0x202),(32004,5),(32013,1)][i%4]) for i in range(1,158)]+[g3(158,now-7200,32000,2,0x202,0)]
 
 class Fake(asyncio.DatagramProtocol):
     """Kruhová paměť 64x8; typ g3/etu."""
@@ -65,12 +68,19 @@ async def until(hass,fn):
         await REAL(0.02)
     raise AssertionError('timeout '+str([(s.entity_id,s.state,s.attributes.get('error')) for s in hass.states.async_all()]))
 REAL=asyncio.sleep
+
+def dashboard(hass):
+    """Vykreslí markdown karty z docs/dashboard.yaml."""
+    d=load_yaml(str(Path(__file__).parent.parent/'docs'/'dashboard.yaml'))
+    return [Template(c['content'],hass).async_render(parse_result=False) for s in d['views'][0]['sections'] for c in s['cards'] if c['type']=='markdown']
+
 async def test_all(hass):
     await hass.config.async_set_time_zone('Europe/Prague')
     now=int(time.time()); hass.config.language='cs'
     er=[etu(i,now-86400*40+i*3000,1<<9 if i%3 else 1<<25) for i in range(429)]
     er+= [etu(429,now-60,0x20020000),etu(430,now-50,1<<12,3)]
-    a,ea,ta=await setup(hass,'etu',er,'GoodWe','SN10'); b,eb,tb=await setup(hass,'g3',recs15(),'GoodWe 15K','SN15')
+    r15=recs15(); cas15=time.strftime('%Y-%m-%d %H:%M:%S',time.gmtime(int.from_bytes(r15[-1][:4],'big')))
+    a,ea,ta=await setup(hass,'etu',er,'GoodWe','SN10'); b,eb,tb=await setup(hass,'g3',r15,'GoodWe 15K','SN15')
     real=asyncio.sleep
     with patch('custom_components.goodwe_alarmy.hlidac.asyncio.sleep',lambda s:real(0)):
         r=await hass.config_entries.flow.async_init('goodwe_alarmy',context={'source':'user'})
@@ -80,9 +90,14 @@ async def test_all(hass):
         await until(hass,lambda:all(not h._zamek.locked() and h.nacteno for h in ent.runtime_data))
         for s in hass.states.async_all(): print(s.entity_id,s.state,{k:v for k,v in s.attributes.items() if k!='records'})
         h15=hass.states.get('sensor.goodwe_15k_alarmy_historie_alarmu'); assert h15.state=='158'
-        assert h15.attributes['records'][0]['time']=='2026-12-27 17:48:45'
+        assert h15.attributes['records'][0]['time']==cas15
         h10=hass.states.get('sensor.goodwe_alarmy_historie_alarmu'); assert h10.state=='431',h10.state
         assert hass.states.get('event.goodwe_15k_alarmy_novy_alarm').state=='unknown'
+        prehled,poruchy,vse=dashboard(hass); print(prehled,poruchy[:900],vse[:900],sep='\n=====\n')
+        for t in (prehled,poruchy,vse): assert t.count('### ')==2 and '### GoodWe 15K alarmy' in t
+        assert prehled.count('**Za 24 h:**')==2 and 'selhalo' not in prehled
+        assert '⚡' not in poruchy and '🔴' in poruchy and '🔋' in poruchy
+        radky=[x for x in vse.splitlines() if x.startswith('| ') and 'Čas' not in x]; assert len(radky)==100
         wb=len(b.writes); print('writes',len(a.writes),wb)
         # nový alarm + změna error_codes -> rychlé čtení
         b.recs+=[g3(159,now,32000,0),g3(160,now,32013,1),g3(161,now,32004,5)]
@@ -113,6 +128,7 @@ async def test_all(hass):
         ea.mock_state(hass,ConfigEntryState.SETUP_RETRY); 
         with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_alarmy_nacist_historii'},blocking=True)
         print('chyba:',x.value); assert hass.states.get('sensor.goodwe_alarmy_historie_alarmu').state=='512'
+        assert 'Čtení selhalo' in dashboard(hass)[0]
         # měnič neodpovídá -> data zůstanou
         b.dead=True
         with pytest.raises(Exception) as x: await hass.services.async_call('button','press',{'entity_id':'button.goodwe_15k_alarmy_nacist_historii'},blocking=True)

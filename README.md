@@ -44,7 +44,8 @@ alarms already in the inverter do not trigger your automations.
 Home Assistant (`.storage/goodwe_alarmy.<serial>`). Nothing is deleted in the inverter. *Last read* then shows the new
 time. You normally do not need it, the history is read automatically.
 
-**What it writes:** only the history page number, holding register 47016, the same way SolarGo does.
+**What it writes:** only the history position, the same way SolarGo does: holding register 47016, or 55100 on
+ETC/BTC 50–100 kW (serial number containing `ETC`, `BTC` or `BTN`).
 Opening the alarm list in SolarGo at the same moment may switch the page under each other.
 
 ### Dashboard
@@ -74,6 +75,9 @@ There are up to 64 pages of 8 records, 16 bytes each. The time is a Unix timesta
 * 15–30 kW record: time (4 bytes), bit mask (2), subcode (2), mode (2), fault register 32000+ (2), sequence (2), checksum = sum of the first 14 bytes (2).
 * 5–10 kW record: time (4), 32-bit mask (4), type (1: 1 error, 2 warning, 3 BMS alarm, 4 BMS warning), mode (1), AFCI code (1), temperature (1), sequence (2), unknown (2). A zero mask means the error has cleared.
 * The 5–10 kW block has to be read whole; single register reads return the page counter.
+* ETC/BTC 50–100 kW (**untested**, derived from how SolarGo reads it): 55101 record count, 55102 newest record number,
+  write the wanted record number to 55100, then read 240 bytes of text from 55103, lines `number date time module message`.
+  Names are shown as the inverter sends them and every alarm has the category `fault`.
 
 Found something wrong or have another model? Open an issue with the model, the `format` and `error`
 attributes of *Alarm history* and a screenshot of the SolarGo list. Remove the serial number first.
@@ -110,7 +114,8 @@ staré alarmy z paměti měniče nespustily automatizace.
 Assistantu (`.storage/goodwe_alarmy.<sériové číslo>`). V měniči se nic nemaže. *Načteno* pak ukáže nový čas.
 Běžně ho není potřeba mačkat, historie se čte sama.
 
-Do měniče zapisuje jen číslo stránky historie (registr 47016), stejně jako SolarGo.
+Do měniče zapisuje jen výběr stránky historie, stejně jako SolarGo: registr 47016, u ETC/BTC 50–100 kW registr 55100.
+Podpora ETC/BTC není vyzkoušená na skutečném měniči; názvy ukazuje tak, jak je měnič posílá, a vše řadí mezi poruchy.
 
 **Dashboard:** [docs/dashboard.yaml](docs/dashboard.yaml) ukazuje přehled, poruchy a celou historii všech měničů.
 Nastavení → Ovládací panely → Přidat ovládací panel → Nový panel od začátku, otevřít → ✏️ → ⋮ → Editor zdrojového kódu

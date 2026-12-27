@@ -2,7 +2,7 @@
 
 Doplněk k integraci GoodWe (mletenay). Používá její spojení s měničem, takže
 se požadavky řadí za sebe a na port 8899 se neptají dva klienti najednou.
-Jediný zápis je číslo stránky historie do registru 47016, stejně jako v SolarGo.
+Zapisuje se jen výběr stránky historie: registr 47016, u ETC/BTC 55100, stejně jako v SolarGo.
 """
 
 from __future__ import annotations

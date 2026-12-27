@@ -18,10 +18,12 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    DOMAIN, KAT_INFO, KAT_SIT, MAX_RECORDS, PAGES, REFRESH, REG_PAGE, RETRY, TICK,
-    UNSUPPORTED_RETRY,
+    DOMAIN, ETC_MODELY, ETC_PLNO, ETC_PO_NULE, KAT_INFO, KAT_SIT, MAX_RECORDS, PAGES, REFRESH,
+    REG_ETC_CISLO, REG_ETC_STAV, REG_PAGE, RETRY, TICK, UNSUPPORTED_RETRY,
 )
-from .dekoder import ETU, FORMATY, G3, Format, dekoduj, rozdel_kruh, stranka
+from .dekoder import (
+    ETC, ETU, FORMATY, G3, Format, cislo_etc, dekoduj, radky_etc, rozdel_kruh, stranka,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -185,15 +187,19 @@ class Hlidac:
                         cb(dekodovane)
         self._oznam()
 
+    async def _registry(self, registr: int, pocet: int) -> bytes:
+        inverter = self._goodwe().inverter
+        odpoved = await inverter._read_from_socket(  # noqa: SLF001
+            inverter._read_command(registr, pocet)  # noqa: SLF001
+        )
+        return odpoved.response_data()
+
     async def _blok(self, fmt: Format) -> tuple[int, list[bytes]]:
         """Přečte právě vybranou stránku; při poškozených datech to zkusí znovu."""
-        inverter = self._goodwe().inverter
         for pokus in range(3):
-            odpoved = await inverter._read_from_socket(  # noqa: SLF001
-                inverter._read_command(fmt.registr, fmt.pocet)  # noqa: SLF001
-            )
+            data = await self._registry(fmt.registr, fmt.pocet)
             try:
-                return stranka(fmt, odpoved.response_data())
+                return stranka(fmt, data)
             except ValueError:
                 if pokus == 2:
                     raise
@@ -213,6 +219,9 @@ class Hlidac:
 
     async def _precti(self, zname_list: list[bytes]) -> list[bytes]:
         """Jde od nejnovější stránky dozadu, dokud nenarazí na známý záznam."""
+        if self._je_etc():
+            self.format = ETC
+            return await self._precti_etc(zname_list)
         fmt, index = await self._zjisti_format()
         zname = set(zname_list)
         nove: list[bytes] = []
@@ -246,6 +255,48 @@ class Hlidac:
                 break
             await asyncio.sleep(0.2)
         return nove + [z for z in stare if z not in zname]
+
+    def _je_etc(self) -> bool:
+        sn = getattr(self._goodwe().inverter, "serial_number", None) or self.seriove
+        return any(kod in sn for kod in ETC_MODELY)
+
+    async def _precti_etc(self, zname_list: list[bytes]) -> list[bytes]:
+        """ETC/BTC: text od zadaného čísla záznamu ke starším, několik řádků najednou."""
+        stav = await self._registry(REG_ETC_STAV, 2)
+        if len(stav) != 4:
+            raise ValueError(f"Čekal jsem 4 bajty, přišlo {len(stav)}")
+        celkem, cislo = int.from_bytes(stav[:2], "big"), int.from_bytes(stav[2:], "big")
+        zname = set(zname_list)
+        nove: list[bytes] = []
+        videne: set[bytes] = set()
+        if not celkem:
+            return nove
+        while len(videne) < min(celkem, MAX_RECORDS):
+            await self._goodwe().inverter.write_setting(f"modbus-{REG_ETC_CISLO}", cislo)
+            await asyncio.sleep(0.2)
+            data = await self._registry(ETC.registr, ETC.pocet)
+            radky = radky_etc(data)
+            if not radky or cislo_etc(radky[0]) != cislo:
+                # měnič ještě vydal předchozí text
+                await asyncio.sleep(0.8)
+                data = await self._registry(ETC.registr, ETC.pocet)
+                radky = radky_etc(data)
+            if not radky and not videne and celkem > 1:
+                raise ValueError(f"Nečitelná historie ETC: {data[:80]!r}")
+            pridat = [z for z in radky if z not in videne]
+            if not pridat:
+                break
+            videne.update(pridat)
+            nove += [z for z in pridat if z not in zname]
+            if any(z in zname for z in pridat):
+                break
+            cislo = cislo_etc(pridat[-1]) - 1
+            if cislo <= 0:
+                if celkem < ETC_PLNO:
+                    break
+                cislo = ETC_PO_NULE
+            await asyncio.sleep(0.2)
+        return nove
 
     # --- souhrny pro entity -------------------------------------------------
 

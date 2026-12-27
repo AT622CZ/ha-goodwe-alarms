@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from calendar import timegm
 from dataclasses import dataclass
+from datetime import datetime
 
 from .const import KAT_BATERIE, KAT_INFO, KAT_PORUCHA, KAT_SIT
 from .kody_etu import BMS_ALARM, BMS_VAROVANI, CHYBY, CHYBY_SIT, REZIMY, TYPY
@@ -28,7 +30,12 @@ class Format:
 G3 = Format("g3", 55252, 65, 0, 128, -1)
 # ET 5–10 kW (platforma 205); podle kódu SolarGo
 ETU = Format("etu", 55000, 67, 4, 132, 0)
-FORMATY = {f.klic: f for f in (G3, ETU)}
+# ETC/BTC 50–100 kW; podle kódu SolarGo, na měniči nevyzkoušeno. Čte se jinak, viz radky_etc.
+ETC = Format("etc", 55103, 120, 0, 0, 0)
+FORMATY = {f.klic: f for f in (G3, ETU, ETC)}
+
+# SolarGo čas jen opisuje, tvar tedy není jistý; bere se jen jednoznačný s rokem na začátku
+ETC_CASY = ("%Y-%m-%d %H:%M:%S", "%Y/%m/%d %H:%M:%S", "%Y.%m.%d %H:%M:%S")
 
 
 def stranka(fmt: Format, data: bytes) -> tuple[int, list[bytes]]:
@@ -45,6 +52,38 @@ def stranka(fmt: Format, data: bytes) -> tuple[int, list[bytes]]:
             raise ValueError("Nesedí kontrolní součet záznamu")
         zaznamy.append(z)
     return index, zaznamy
+
+
+def _etc_cas(datum: str, cas: str) -> int:
+    for tvar in ETC_CASY:
+        try:
+            return timegm(datetime.strptime(f"{datum} {cas}", tvar).timetuple())
+        except ValueError:
+            continue
+    raise ValueError(f"Neznámý tvar času v historii ETC: {datum} {cas}")
+
+
+def radky_etc(data: bytes) -> list[bytes]:
+    """Vrátí úplné řádky „číslo datum čas modul text“ v pořadí, jak je měnič poslal.
+
+    Řádek useknutý koncem bloku nekončí na CR a přečte se až příště.
+    """
+    if len(data) != ETC.pocet * 2:
+        raise ValueError(f"Čekal jsem {ETC.pocet * 2} bajtů, přišlo {len(data)}")
+    radky = []
+    for radek in data.split(b"\n"):
+        casti = radek.split()
+        if not radek.endswith(b"\r") or len(casti) < 5:
+            continue
+        if len(casti[0]) != 5 or not casti[0].isdigit():
+            continue
+        _etc_cas(casti[1].decode("ascii", "replace"), casti[2].decode("ascii", "replace"))
+        radky.append(b" ".join(casti))
+    return radky
+
+
+def cislo_etc(z: bytes) -> int:
+    return int(z[:5])
 
 
 def rozdel_kruh(zaznamy: list[bytes]) -> tuple[list[bytes], list[bytes]]:
@@ -68,7 +107,23 @@ def dekoduj(fmt: Format, z: bytes, kody_g3: dict[str, list[str]], cesky: bool) -
     """Převede 16 bajtů záznamu na slovník. Čas je unixový v místním čase měniče."""
     if fmt is G3:
         return _dekoduj_g3(z, kody_g3, 0 if cesky else 1)
+    if fmt is ETC:
+        return _dekoduj_etc(z)
     return _dekoduj_etu(z, 0 if cesky else 1)
+
+
+def _dekoduj_etc(z: bytes) -> dict:
+    """Název posílá měnič sám; význam modulů není známý, proto vše jako porucha."""
+    cislo, datum, cas, modul, text = z.decode("utf-8", "replace").split(" ", 4)
+    return {
+        "time": _etc_cas(datum, cas),
+        "name": text,
+        "cause": "",
+        "code": modul,
+        "category": KAT_PORUCHA,
+        "mode": "",
+        "sequence": int(cislo),
+    }
 
 
 def _dekoduj_g3(z: bytes, kody: dict[str, list[str]], j: int) -> dict:
